@@ -2,10 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { ControlPanel } from '@/components/scanner/ControlPanel';
 import { TerminalLog } from '@/components/scanner/TerminalLog';
 import { ResultsGrid } from '@/components/scanner/ResultsGrid';
+import { StatsChart } from '@/components/scanner/StatsChart';
+import { HexDump } from '@/components/scanner/HexDump';
 import { MOCK_LOGS, MOCK_RESULTS, ScanLog, ScanResult } from '@/lib/mockData';
-import { Terminal, Activity, Zap, Target } from 'lucide-react';
+import { Terminal, Activity, Zap, Target, Cpu, Layers } from 'lucide-react';
 import bgImage from '@assets/generated_images/cyberpunk_digital_security_background_with_data_flow.png';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 export default function ScannerPage() {
   const [logs, setLogs] = useState<ScanLog[]>(MOCK_LOGS);
@@ -197,26 +200,46 @@ export default function ScannerPage() {
               onTargetUrlChange={setTargetUrl}
             />
           </div>
-          <div className="flex-1 min-h-0">
+          
+          {/* Stats Chart */}
+          <div className="shrink-0">
+            <StatsChart />
+          </div>
+
+          <div className="flex-1 min-h-0 relative">
             <TerminalLog logs={logs} />
           </div>
         </div>
 
         {/* Right Column: Results */}
-        <div className="lg:col-span-8 space-y-6 overflow-y-auto">
-          <div className="flex items-center justify-between mb-2">
+        <div className="lg:col-span-8 space-y-6 overflow-y-auto flex flex-col">
+          <div className="flex items-center justify-between mb-2 shrink-0">
             <h2 className="text-lg font-display uppercase tracking-wider flex items-center gap-2">
+              <Layers className="w-5 h-5 text-primary" />
               <span className="text-primary">Detected Targets</span>
-              <span className="px-2 py-0.5 bg-primary/20 text-primary text-xs rounded-full border border-primary/30">
+              <Badge variant="outline" className="border-primary/50 text-primary bg-primary/10">
                 {results.length}
-              </span>
+              </Badge>
             </h2>
-            <div className="text-xs text-muted-foreground">
-              Last update: {new Date().toLocaleTimeString()}
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-muted-foreground animate-pulse" />
+              <div className="text-xs text-muted-foreground font-mono">
+                MEM: 24% | CPU: 12%
+              </div>
             </div>
           </div>
           
-          <ResultsGrid results={results} />
+          <div className="flex-1 space-y-6">
+             <ResultsGrid results={results} />
+          </div>
+          
+          {/* Hex Dump Footer Effect */}
+          <div className="h-32 mt-auto border-t border-border pt-4 relative hidden lg:block">
+            <div className="absolute top-0 left-0 bg-primary/20 text-primary text-[10px] px-2 py-0.5 font-mono uppercase">
+              Memory Dump
+            </div>
+            <HexDump />
+          </div>
         </div>
 
       </main>
