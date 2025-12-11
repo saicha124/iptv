@@ -131,6 +131,17 @@ export function ControlPanel({ onStart, onStop, isScanning }: ControlPanelProps)
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
+                <Globe className={cn("w-4 h-4", attackMode ? "text-secondary" : "text-muted-foreground")} />
+                <Label className="text-sm font-medium">Proxy Rotation</Label>
+              </div>
+              <p className="text-xs text-muted-foreground pl-6">Use proxies for brute force</p>
+            </div>
+            <Switch />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
                 <Zap className={cn("w-4 h-4", attackMode ? "text-red-500" : "text-muted-foreground")} />
                 <Label className="text-sm font-medium">Attack Mode</Label>
               </div>

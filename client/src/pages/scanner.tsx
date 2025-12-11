@@ -1,62 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ControlPanel } from '@/components/scanner/ControlPanel';
 import { TerminalLog } from '@/components/scanner/TerminalLog';
 import { ResultsGrid } from '@/components/scanner/ResultsGrid';
 import { MOCK_LOGS, MOCK_RESULTS, ScanLog, ScanResult } from '@/lib/mockData';
-import { Terminal } from 'lucide-react';
+import { Terminal, Activity, Zap, Target } from 'lucide-react';
 import bgImage from '@assets/generated_images/cyberpunk_digital_security_background_with_data_flow.png';
+import { cn } from '@/lib/utils';
 
 export default function ScannerPage() {
   const [logs, setLogs] = useState<ScanLog[]>(MOCK_LOGS);
   const [results, setResults] = useState<ScanResult[]>(MOCK_RESULTS);
   const [isScanning, setIsScanning] = useState(false);
+  
+  // Stats State
+  const [attempts, setAttempts] = useState(14205);
+  const [hits, setHits] = useState(results.length);
+  const [cpm, setCpm] = useState(0);
 
-  const handleStart = () => {
-    setIsScanning(true);
-    addLog('Initiating new scan sequence...', 'system');
-    
-    // Simulate finding things
-    setTimeout(() => {
-      addLog('Connecting to target portal...', 'info');
-    }, 800);
-    
-    setTimeout(() => {
-      addLog('Bypassing firewall rules...', 'warning');
-    }, 1500);
-
-    setTimeout(() => {
-      addLog('FOUND: 00:1A:79:XX:XX:XX [Active]', 'success');
-      const newResult: ScanResult = {
-        id: Math.random().toString(),
-        portal: 'http://new-portal.com/c/',
-        mac: `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`,
-        expiry: '2025-11-20',
-        country: 'France',
-        vpn: true,
-        proxy: '10.20.30.40',
-        proxyType: 'SOCKS5',
-        status: 'active',
-        type: 'Premium',
-        stalkerDetails: {
-          version: '5.6.1',
-          timezone: 'Europe/Paris',
-          formats: ['m3u8'],
-          serverTime: '2025-12-11 14:45:00'
-        }
-      };
-      setResults(prev => [newResult, ...prev]);
-    }, 2500);
-
-    setTimeout(() => {
-        setIsScanning(false);
-        addLog('Scan sequence complete.', 'system');
-    }, 3000);
-  };
-
-  const handleStop = () => {
-    setIsScanning(false);
-    addLog('Scan aborted by user.', 'error');
-  };
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const addLog = (message: string, type: ScanLog['type']) => {
     const newLog: ScanLog = {
@@ -65,8 +26,77 @@ export default function ScannerPage() {
       message,
       type
     };
-    setLogs(prev => [...prev, newLog]);
+    setLogs(prev => [...prev.slice(-100), newLog]); // Keep last 100 logs
   };
+
+  const handleStart = () => {
+    if (isScanning) return;
+    setIsScanning(true);
+    addLog('Initiating brute force sequence...', 'system');
+    addLog('[Check] Verifying required modules...', 'info');
+    addLog('[Proxy Download] Successfully downloaded and saved proxies.', 'success');
+    
+    let speed = 0;
+    
+    timerRef.current = setInterval(() => {
+      // Update stats
+      setAttempts(prev => prev + Math.floor(Math.random() * 15) + 5);
+      
+      // Calculate fake CPM
+      speed = Math.min(speed + 10, 850); // Ramp up speed
+      setCpm(speed + Math.floor(Math.random() * 50));
+
+      // Randomly log things
+      const rand = Math.random();
+      if (rand > 0.95) {
+        const mac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
+        addLog(`[Check] Checking MAC: ${mac} ... Failed (401)`, 'error');
+      } else if (rand > 0.98) {
+         addLog(`[Protection] Rilevata protezione 403. Tentativo di bypass...`, 'warning');
+      }
+
+      // Randomly find a "Hit"
+      if (Math.random() > 0.992) {
+        const newMac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
+        addLog(`[SUCCESS] VALID MAC FOUND: ${newMac}`, 'success');
+        
+        const newResult: ScanResult = {
+          id: Math.random().toString(),
+          portal: 'http://portal.example.com/c/',
+          mac: newMac,
+          expiry: '2025-11-20',
+          country: ['USA', 'Germany', 'France', 'UK'][Math.floor(Math.random() * 4)],
+          vpn: Math.random() > 0.5,
+          proxy: '10.20.30.40',
+          proxyType: Math.random() > 0.5 ? 'SOCKS5' : 'HTTP',
+          status: 'active',
+          type: Math.random() > 0.7 ? 'Premium' : 'Unlimited',
+          stalkerDetails: {
+            version: '5.6.1',
+            timezone: 'Europe/Paris',
+            formats: ['m3u8', 'ts'],
+            serverTime: new Date().toISOString()
+          }
+        };
+        
+        setResults(prev => [newResult, ...prev]);
+        setHits(prev => prev + 1);
+      }
+    }, 100);
+  };
+
+  const handleStop = () => {
+    setIsScanning(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+    addLog('Scan aborted by user.', 'error');
+    setCpm(0);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground font-mono relative overflow-hidden flex flex-col">
@@ -101,9 +131,30 @@ export default function ScannerPage() {
               </div>
             </div>
           </div>
-          <div className="hidden md:flex items-center gap-4 text-xs font-mono text-muted-foreground">
-             <div>IP: <span className="text-primary">192.168.1.X</span> (Protected)</div>
-             <div>PROXY: <span className="text-secondary">ACTIVE</span></div>
+          
+          {/* Live Stats Header */}
+          <div className="hidden md:flex items-center gap-8">
+             <div className="flex flex-col items-end">
+               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Attempts</span>
+               <div className="flex items-center gap-2 text-xl font-bold font-display text-foreground">
+                 <Activity className="w-4 h-4 text-muted-foreground" />
+                 {attempts.toLocaleString()}
+               </div>
+             </div>
+             <div className="flex flex-col items-end">
+               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">CPM</span>
+               <div className="flex items-center gap-2 text-xl font-bold font-display text-secondary">
+                 <Zap className="w-4 h-4" />
+                 {cpm}
+               </div>
+             </div>
+             <div className="flex flex-col items-end">
+               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Hits</span>
+               <div className="flex items-center gap-2 text-xl font-bold font-display text-primary text-glow">
+                 <Target className="w-4 h-4" />
+                 {hits}
+               </div>
+             </div>
           </div>
         </div>
       </header>
