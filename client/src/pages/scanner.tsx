@@ -39,9 +39,24 @@ export default function ScannerPage() {
     }
 
     setIsScanning(true);
-    addLog(`Initiating brute force sequence on ${targetUrl}...`, 'system');
-    addLog('[Check] Verifying required modules...', 'info');
-    addLog('[Proxy Download] Successfully downloaded and saved proxies.', 'success');
+    addLog(`\x1b[1;36m[Check] Script execution started.\x1b[0m`, 'system');
+    addLog(`Target: ${targetUrl}`, 'info');
+    
+    setTimeout(() => {
+        addLog('[Check] Verifying required modules...', 'info');
+    }, 500);
+
+    setTimeout(() => {
+        addLog('[Proxy Download] Attempting to download HTTP proxies...', 'info');
+    }, 1000);
+
+    setTimeout(() => {
+        addLog('[Proxy Download] Successfully downloaded and saved proxies.', 'success');
+    }, 1500);
+    
+    setTimeout(() => {
+        addLog('[Check] Verificando protezioni per il portale...', 'warning');
+    }, 2000);
     
     let speed = 0;
     
@@ -53,26 +68,28 @@ export default function ScannerPage() {
       speed = Math.min(speed + 10, 850); // Ramp up speed
       setCpm(speed + Math.floor(Math.random() * 50));
 
-      // Randomly log things
+      // Randomly log things matching the python script style
       const rand = Math.random();
-      if (rand > 0.95) {
-        const mac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
-        addLog(`[Check] Checking MAC: ${mac} ... Failed (401)`, 'error');
+      if (rand > 0.96) {
+        // 403 Bypass attempt
+        addLog(`[Protection] Rilevata protezione 403 (Accesso negato). Tentativo di bypass...`, 'warning');
       } else if (rand > 0.98) {
-         addLog(`[Protection] Rilevata protezione 403. Tentativo di bypass...`, 'warning');
+        // Failed check
+         const mac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
+         addLog(`[Check] Checking ${mac} ... Failed (Retrying)`, 'error');
       }
 
       // Randomly find a "Hit"
       if (Math.random() > 0.992) {
         const newMac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
-        addLog(`[SUCCESS] VALID MAC FOUND: ${newMac}`, 'success');
+        addLog(`[SUCCESS] HIT FOUND: ${newMac}`, 'success');
         
         const newResult: ScanResult = {
           id: Math.random().toString(),
           portal: targetUrl,
           mac: newMac,
           expiry: '2025-11-20',
-          country: ['USA', 'Germany', 'France', 'UK'][Math.floor(Math.random() * 4)],
+          country: ['Italy', 'Germany', 'France', 'UK'][Math.floor(Math.random() * 4)],
           vpn: Math.random() > 0.5,
           proxy: '10.20.30.40',
           proxyType: Math.random() > 0.5 ? 'SOCKS5' : 'HTTP',
@@ -80,7 +97,7 @@ export default function ScannerPage() {
           type: Math.random() > 0.7 ? 'Premium' : 'Unlimited',
           stalkerDetails: {
             version: '5.6.1',
-            timezone: 'Europe/Paris',
+            timezone: 'Europe/Rome',
             formats: ['m3u8', 'ts'],
             serverTime: new Date().toISOString()
           }
