@@ -13,6 +13,7 @@ export interface ScanResult {
   country: string;
   vpn: boolean;
   proxy: string | null;
+  proxyType?: 'HTTP' | 'HTTPS' | 'SOCKS4' | 'SOCKS5';
   status: 'active' | 'expired' | 'banned';
   type: 'Unlimited' | 'Free' | 'Premium';
   stalkerDetails?: {
@@ -36,6 +37,24 @@ export const MOCK_LOGS: ScanLog[] = [
 
 export const MOCK_RESULTS: ScanResult[] = [
   {
+    id: '0',
+    portal: 'http://417572845946.cdn-fug.com:80/c/',
+    mac: '00:1A:79:00:1E:B8',
+    expiry: '2026-06-15',
+    country: 'United Kingdom',
+    vpn: true,
+    proxy: '45.12.34.56:8080',
+    proxyType: 'SOCKS5',
+    status: 'active',
+    type: 'Unlimited',
+    stalkerDetails: {
+      version: '5.6.1',
+      timezone: 'Europe/London',
+      formats: ['m3u8', 'ts'],
+      serverTime: '2025-12-11 14:42:00'
+    }
+  },
+  {
     id: '1',
     portal: 'http://portal.stream-extreme.com/c/',
     mac: '00:1A:79:45:23:12',
@@ -43,6 +62,7 @@ export const MOCK_RESULTS: ScanResult[] = [
     country: 'United States',
     vpn: true,
     proxy: '192.168.1.1:8080',
+    proxyType: 'HTTP',
     status: 'active',
     type: 'Unlimited',
     stalkerDetails: {
@@ -77,6 +97,7 @@ export const MOCK_RESULTS: ScanResult[] = [
     country: 'Germany',
     vpn: true,
     proxy: '10.0.0.5:3128',
+    proxyType: 'SOCKS4',
     status: 'active',
     type: 'Premium',
     stalkerDetails: {

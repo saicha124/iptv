@@ -34,8 +34,15 @@ export default function ScannerPage() {
         country: 'France',
         vpn: true,
         proxy: '10.20.30.40',
+        proxyType: 'SOCKS5',
         status: 'active',
-        type: 'Premium'
+        type: 'Premium',
+        stalkerDetails: {
+          version: '5.6.1',
+          timezone: 'Europe/Paris',
+          formats: ['m3u8'],
+          serverTime: '2025-12-11 14:45:00'
+        }
       };
       setResults(prev => [newResult, ...prev]);
     }, 2500);

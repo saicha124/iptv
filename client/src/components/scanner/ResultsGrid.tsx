@@ -106,9 +106,14 @@ function ResultCard({ result }: { result: ScanResult }) {
                   {result.vpn ? "VPN LOCKED" : "NO VPN"}
                 </div>
                 {result.proxy && (
-                  <div className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border border-secondary/30 bg-secondary/5 text-secondary">
+                  <div className={cn(
+                    "flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border",
+                    result.proxyType?.includes('SOCKS') 
+                      ? "border-purple-500/30 bg-purple-500/5 text-purple-400"
+                      : "border-blue-500/30 bg-blue-500/5 text-blue-400"
+                  )}>
                     <Shield className="w-3 h-3" />
-                    PROXY
+                    {result.proxyType || 'PROXY'}
                   </div>
                 )}
               </div>
