@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Shield, Zap, Radio, Globe, FileText } from 'lucide-react';
+import { Upload, Shield, Zap, Radio, Globe, FileText, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface ControlPanelProps {
   onStart: () => void;
@@ -16,6 +17,24 @@ interface ControlPanelProps {
 export function ControlPanel({ onStart, onStop, isScanning }: ControlPanelProps) {
   const [useVpn, setUseVpn] = useState(true);
   const [attackMode, setAttackMode] = useState(false);
+  const [macFile, setMacFile] = useState<string | null>(null);
+  const [proxyFile, setProxyFile] = useState<string | null>(null);
+  
+  const macInputRef = useRef<HTMLInputElement>(null);
+  const proxyInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'mac' | 'proxy') => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (type === 'mac') {
+        setMacFile(file.name);
+        toast.success(`Loaded MAC list: ${file.name}`);
+      } else {
+        setProxyFile(file.name);
+        toast.success(`Loaded Proxy list: ${file.name}`);
+      }
+    }
+  };
 
   return (
     <Card className="border-border bg-card/50 backdrop-blur-md h-full">
@@ -40,16 +59,59 @@ export function ControlPanel({ onStart, onStop, isScanning }: ControlPanelProps)
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wider text-muted-foreground">MAC List</Label>
-            <div className="border-2 border-dashed border-border hover:border-primary/50 transition-colors rounded-sm p-4 flex flex-col items-center justify-center gap-2 cursor-pointer bg-black/10 group">
-              <FileText className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
-              <span className="text-xs text-muted-foreground text-center">Drop MACs.txt</span>
+            <input 
+              type="file" 
+              ref={macInputRef}
+              className="hidden" 
+              onChange={(e) => handleFileChange(e, 'mac')}
+            />
+            <div 
+              onClick={() => macInputRef.current?.click()}
+              className={cn(
+                "border-2 border-dashed border-border hover:border-primary/50 transition-colors rounded-sm p-4 flex flex-col items-center justify-center gap-2 cursor-pointer bg-black/10 group h-24",
+                macFile && "border-primary/50 bg-primary/5"
+              )}
+            >
+              {macFile ? (
+                <>
+                  <CheckCircle2 className="w-6 h-6 text-primary" />
+                  <span className="text-xs text-primary font-medium truncate max-w-full px-2">{macFile}</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
+                  <span className="text-xs text-muted-foreground text-center">Drop MACs.txt</span>
+                </>
+              )}
             </div>
           </div>
+          
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wider text-muted-foreground">Proxies</Label>
-            <div className="border-2 border-dashed border-border hover:border-primary/50 transition-colors rounded-sm p-4 flex flex-col items-center justify-center gap-2 cursor-pointer bg-black/10 group">
-              <Upload className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
-              <span className="text-xs text-muted-foreground text-center">Drop Proxies.txt</span>
+            <input 
+              type="file" 
+              ref={proxyInputRef}
+              className="hidden"
+              onChange={(e) => handleFileChange(e, 'proxy')}
+            />
+            <div 
+              onClick={() => proxyInputRef.current?.click()}
+              className={cn(
+                "border-2 border-dashed border-border hover:border-primary/50 transition-colors rounded-sm p-4 flex flex-col items-center justify-center gap-2 cursor-pointer bg-black/10 group h-24",
+                proxyFile && "border-primary/50 bg-primary/5"
+              )}
+            >
+              {proxyFile ? (
+                <>
+                  <CheckCircle2 className="w-6 h-6 text-primary" />
+                  <span className="text-xs text-primary font-medium truncate max-w-full px-2">{proxyFile}</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
+                  <span className="text-xs text-muted-foreground text-center">Drop Proxies.txt</span>
+                </>
+              )}
             </div>
           </div>
         </div>

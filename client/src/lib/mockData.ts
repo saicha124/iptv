@@ -15,6 +15,12 @@ export interface ScanResult {
   proxy: string | null;
   status: 'active' | 'expired' | 'banned';
   type: 'Unlimited' | 'Free' | 'Premium';
+  stalkerDetails?: {
+    version: string;
+    timezone: string;
+    formats: string[];
+    serverTime: string;
+  };
 }
 
 export const MOCK_LOGS: ScanLog[] = [
@@ -38,7 +44,13 @@ export const MOCK_RESULTS: ScanResult[] = [
     vpn: true,
     proxy: '192.168.1.1:8080',
     status: 'active',
-    type: 'Unlimited'
+    type: 'Unlimited',
+    stalkerDetails: {
+      version: '5.6.1',
+      timezone: 'Europe/Paris',
+      formats: ['m3u', 'm3u8', 'ts'],
+      serverTime: '2025-12-11 14:30:00'
+    }
   },
   {
     id: '2',
@@ -49,7 +61,13 @@ export const MOCK_RESULTS: ScanResult[] = [
     vpn: false,
     proxy: null,
     status: 'expired',
-    type: 'Free'
+    type: 'Free',
+    stalkerDetails: {
+      version: '5.2.0',
+      timezone: 'Europe/Amsterdam',
+      formats: ['m3u8'],
+      serverTime: '2024-05-15 09:00:00'
+    }
   },
   {
     id: '3',
@@ -60,6 +78,12 @@ export const MOCK_RESULTS: ScanResult[] = [
     vpn: true,
     proxy: '10.0.0.5:3128',
     status: 'active',
-    type: 'Premium'
+    type: 'Premium',
+    stalkerDetails: {
+      version: '5.7.0',
+      timezone: 'Europe/Berlin',
+      formats: ['m3u', 'ts', 'mp4'],
+      serverTime: '2025-12-11 14:35:00'
+    }
   },
 ];
