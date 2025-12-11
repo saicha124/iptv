@@ -12,9 +12,11 @@ interface ControlPanelProps {
   onStart: () => void;
   onStop: () => void;
   isScanning: boolean;
+  targetUrl: string;
+  onTargetUrlChange: (url: string) => void;
 }
 
-export function ControlPanel({ onStart, onStop, isScanning }: ControlPanelProps) {
+export function ControlPanel({ onStart, onStop, isScanning, targetUrl, onTargetUrlChange }: ControlPanelProps) {
   const [useVpn, setUseVpn] = useState(true);
   const [attackMode, setAttackMode] = useState(false);
   const [macFile, setMacFile] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export function ControlPanel({ onStart, onStop, isScanning }: ControlPanelProps)
           <div className="relative group">
             <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
             <Input 
+              value={targetUrl}
+              onChange={(e) => onTargetUrlChange(e.target.value)}
               placeholder="http://portal.example.com/c/" 
               className="pl-9 bg-black/20 border-border focus:border-primary/50 transition-all font-mono"
             />

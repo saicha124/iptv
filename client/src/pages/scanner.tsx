@@ -11,6 +11,7 @@ export default function ScannerPage() {
   const [logs, setLogs] = useState<ScanLog[]>(MOCK_LOGS);
   const [results, setResults] = useState<ScanResult[]>(MOCK_RESULTS);
   const [isScanning, setIsScanning] = useState(false);
+  const [targetUrl, setTargetUrl] = useState('');
   
   // Stats State
   const [attempts, setAttempts] = useState(14205);
@@ -31,8 +32,14 @@ export default function ScannerPage() {
 
   const handleStart = () => {
     if (isScanning) return;
+    
+    if (!targetUrl) {
+      addLog('Error: No Target URL specified.', 'error');
+      return;
+    }
+
     setIsScanning(true);
-    addLog('Initiating brute force sequence...', 'system');
+    addLog(`Initiating brute force sequence on ${targetUrl}...`, 'system');
     addLog('[Check] Verifying required modules...', 'info');
     addLog('[Proxy Download] Successfully downloaded and saved proxies.', 'success');
     
@@ -62,7 +69,7 @@ export default function ScannerPage() {
         
         const newResult: ScanResult = {
           id: Math.random().toString(),
-          portal: 'http://portal.example.com/c/',
+          portal: targetUrl,
           mac: newMac,
           expiry: '2025-11-20',
           country: ['USA', 'Germany', 'France', 'UK'][Math.floor(Math.random() * 4)],
@@ -165,7 +172,13 @@ export default function ScannerPage() {
         {/* Left Column: Controls & Log */}
         <div className="lg:col-span-4 space-y-6 flex flex-col h-[calc(100vh-100px)] sticky top-[80px]">
           <div className="shrink-0">
-            <ControlPanel onStart={handleStart} onStop={handleStop} isScanning={isScanning} />
+            <ControlPanel 
+              onStart={handleStart} 
+              onStop={handleStop} 
+              isScanning={isScanning}
+              targetUrl={targetUrl}
+              onTargetUrlChange={setTargetUrl}
+            />
           </div>
           <div className="flex-1 min-h-0">
             <TerminalLog logs={logs} />
