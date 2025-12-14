@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -15,12 +16,14 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Play, Trash2, FileText, Settings } from "lucide-react";
+import { Play, Trash2, FileText, Settings, Upload, Download } from "lucide-react";
 import type { ScanConfig, ScanResult } from "@shared/schema";
 
 export default function ScannerPage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"config" | "results">("config");
+  const comboFileRef = useRef<HTMLInputElement>(null);
+  const proxyFileRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -35,6 +38,8 @@ export default function ScannerPage() {
   });
 
   const [comboData, setComboData] = useState("");
+  const [proxyData, setProxyData] = useState("");
+  const [useProxy, setUseProxy] = useState(false);
 
   const { data: configs = [] } = useQuery<ScanConfig[]>({
     queryKey: ["/api/configs"],
@@ -67,8 +72,8 @@ export default function ScannerPage() {
   });
 
   const startScanMutation = useMutation({
-    mutationFn: async ({ configId, comboData }: { configId: string; comboData: string }) => {
-      return apiRequest("/api/scan/start", "POST", { configId, comboData });
+    mutationFn: async ({ configId, comboData, proxyData, useProxy }: { configId: string; comboData: string; proxyData: string; useProxy: boolean }) => {
+      return apiRequest("/api/scan/start", "POST", { configId, comboData, proxyData, useProxy });
     },
     onSuccess: () => {
       toast({ title: "Scan started" });
@@ -87,9 +92,37 @@ export default function ScannerPage() {
     },
   });
 
+  const handleComboFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target?.result as string;
+        setComboData(text);
+        setFormData({ ...formData, comboFile: file.name });
+        toast({ title: `Loaded ${text.split('\n').filter(l => l.trim()).length} MAC addresses from ${file.name}` });
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const handleProxyFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const text = event.target?.result as string;
+        setProxyData(text);
+        setFormData({ ...formData, proxyFile: file.name });
+        toast({ title: `Loaded ${text.split('\n').filter(l => l.trim()).length} proxies from ${file.name}` });
+      };
+      reader.readAsText(file);
+    }
+  };
+
   const handleSaveConfig = () => {
-    if (!formData.name || !formData.panel || !formData.comboFile) {
-      toast({ title: "Please fill in all required fields", variant: "destructive" });
+    if (!formData.name || !formData.panel) {
+      toast({ title: "Please fill in name and panel URL", variant: "destructive" });
       return;
     }
     createConfigMutation.mutate(formData);
@@ -97,20 +130,80 @@ export default function ScannerPage() {
 
   const handleStartScan = (config: ScanConfig) => {
     if (!comboData.trim()) {
-      toast({ title: "Please enter MAC addresses", variant: "destructive" });
+      toast({ title: "Please load or enter MAC addresses", variant: "destructive" });
       return;
     }
-    startScanMutation.mutate({ configId: config.id, comboData });
+    if (useProxy && !proxyData.trim()) {
+      toast({ title: "Proxies enabled but no proxy file loaded", variant: "destructive" });
+      return;
+    }
+    startScanMutation.mutate({ configId: config.id, comboData, proxyData, useProxy });
+  };
+
+  const exportResults = () => {
+    if (results.length === 0) {
+      toast({ title: "No results to export", variant: "destructive" });
+      return;
+    }
+
+    const hitFileDetails = formData.hitFileDetails;
+    let content = "";
+
+    results.forEach((result) => {
+      content += `\n╭─Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3\n`;
+      content += `├⍟Portal: http://${result.panel}/c/\n`;
+      content += `├⍟MAC: ${result.mac}\n`;
+      content += `├⍟Status: ${result.macStatus}\n`;
+      content += `├⍟Exp: ${result.expirationDate || 'N/A'}\n`;
+      content += `├⍟Region: ${result.region || 'N/A'} ${result.countryCode || ''}\n`;
+      content += `├⍟VPN: ${result.vpnStatus || 'N/A'}\n`;
+
+      if (hitFileDetails === "1" || hitFileDetails === "2") {
+        content += `├⍟Channels: ${result.channelsCount || '0'}\n`;
+        content += `├⍟Films: ${result.filmsCount || '0'}\n`;
+        content += `├⍟Series: ${result.seriesCount || '0'}\n`;
+      }
+
+      if (hitFileDetails === "2") {
+        content += `├⍟M3U: ${result.m3uUrl || 'N/A'}\n`;
+        content += `├⍟Player API: ${result.playerApiUrl || 'N/A'}\n`;
+        if (result.fullDetails && typeof result.fullDetails === 'object') {
+          const details = result.fullDetails as Record<string, string>;
+          content += `├⍟Login: ${details.login || 'N/A'}\n`;
+          content += `├⍟Password: ${details.password || 'N/A'}\n`;
+          content += `├⍟Tariff: ${details.tariffPlan || 'N/A'}\n`;
+        }
+      }
+
+      content += `╰─⍟Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3\n`;
+      content += `\n${'='.repeat(50)}\n`;
+    });
+
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hits_${new Date().toISOString().split('T')[0]}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: `Exported ${results.length} results` });
   };
 
   const portalTypes = [
     "portal.php",
     "stalker_portal/server/load.php",
+    "stalker_portal/server/load.php - old",
+    "stalker_portal/server/load.php - httpS",
     "player_api.php",
     "server/load.php",
+    "server/load.php - Real Blue",
+    "portal.php - No Ban",
+    "portal.php - Real Blue",
+    "portalstb",
   ];
 
   const proxyTypes = [
+    { value: "0", label: "No Proxy" },
     { value: "1", label: "ipVanish" },
     { value: "2", label: "Socks4" },
     { value: "3", label: "Socks5" },
@@ -183,7 +276,7 @@ export default function ScannerPage() {
                 </div>
 
                 <div>
-                  <Label htmlFor="portalType">Portal Type</Label>
+                  <Label htmlFor="portalType">Portal Type (Scan Type)</Label>
                   <Select
                     value={formData.portalType}
                     onValueChange={(value) => setFormData({ ...formData, portalType: value })}
@@ -201,33 +294,48 @@ export default function ScannerPage() {
                   </Select>
                 </div>
 
-                <div>
-                  <Label htmlFor="proxyType">Proxy Type</Label>
-                  <Select
-                    value={formData.proxyType}
-                    onValueChange={(value) => setFormData({ ...formData, proxyType: value })}
-                  >
-                    <SelectTrigger data-testid="select-proxy-type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {proxyTypes.map((type) => (
-                        <SelectItem key={type.value} value={type.value}>
-                          {type.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-md">
+                  <div>
+                    <Label>Use Proxies</Label>
+                    <p className="text-xs text-muted-foreground">Enable to use proxy servers</p>
+                  </div>
+                  <Switch
+                    checked={useProxy}
+                    onCheckedChange={setUseProxy}
+                    data-testid="switch-use-proxy"
+                  />
                 </div>
+
+                {useProxy && (
+                  <div>
+                    <Label htmlFor="proxyType">Proxy Type</Label>
+                    <Select
+                      value={formData.proxyType}
+                      onValueChange={(value) => setFormData({ ...formData, proxyType: value })}
+                    >
+                      <SelectTrigger data-testid="select-proxy-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {proxyTypes.filter(t => t.value !== "0").map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="expirationDays">Expiration Days</Label>
+                    <Label htmlFor="expirationDays">Expiration (days)</Label>
                     <Input
                       id="expirationDays"
                       type="number"
                       value={formData.expirationDays}
                       onChange={(e) => setFormData({ ...formData, expirationDays: e.target.value })}
+                      placeholder="0 = all"
                       data-testid="input-expiration-days"
                     />
                   </div>
@@ -263,28 +371,6 @@ export default function ScannerPage() {
                   </Select>
                 </div>
 
-                <div>
-                  <Label htmlFor="comboFile">Combo File Name *</Label>
-                  <Input
-                    id="comboFile"
-                    value={formData.comboFile}
-                    onChange={(e) => setFormData({ ...formData, comboFile: e.target.value })}
-                    placeholder="combo.txt"
-                    data-testid="input-combo-file"
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="proxyFile">Proxy File Name (Optional)</Label>
-                  <Input
-                    id="proxyFile"
-                    value={formData.proxyFile}
-                    onChange={(e) => setFormData({ ...formData, proxyFile: e.target.value })}
-                    placeholder="proxy.txt"
-                    data-testid="input-proxy-file"
-                  />
-                </div>
-
                 <Button 
                   onClick={handleSaveConfig} 
                   className="w-full"
@@ -297,6 +383,83 @@ export default function ScannerPage() {
             </Card>
 
             <div className="space-y-4">
+              <Card data-testid="card-file-upload">
+                <CardHeader>
+                  <CardTitle>File Upload</CardTitle>
+                  <CardDescription>Upload combo and proxy files</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label>Combo File (MAC Addresses)</Label>
+                    <input
+                      type="file"
+                      ref={comboFileRef}
+                      onChange={handleComboFileUpload}
+                      accept=".txt,.csv"
+                      className="hidden"
+                      data-testid="input-combo-file-upload"
+                    />
+                    <div className="flex gap-2 mt-1">
+                      <Button
+                        variant="outline"
+                        onClick={() => comboFileRef.current?.click()}
+                        className="flex-1"
+                        data-testid="button-upload-combo"
+                      >
+                        <Upload className="w-4 h-4 mr-2" />
+                        {formData.comboFile || "Upload Combo File"}
+                      </Button>
+                    </div>
+                    {comboData && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {comboData.split('\n').filter(l => l.trim()).length} MAC addresses loaded
+                      </p>
+                    )}
+                  </div>
+
+                  {useProxy && (
+                    <div>
+                      <Label>Proxy File</Label>
+                      <input
+                        type="file"
+                        ref={proxyFileRef}
+                        onChange={handleProxyFileUpload}
+                        accept=".txt,.csv"
+                        className="hidden"
+                        data-testid="input-proxy-file-upload"
+                      />
+                      <div className="flex gap-2 mt-1">
+                        <Button
+                          variant="outline"
+                          onClick={() => proxyFileRef.current?.click()}
+                          className="flex-1"
+                          data-testid="button-upload-proxy"
+                        >
+                          <Upload className="w-4 h-4 mr-2" />
+                          {formData.proxyFile || "Upload Proxy File"}
+                        </Button>
+                      </div>
+                      {proxyData && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {proxyData.split('\n').filter(l => l.trim()).length} proxies loaded
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <Label>Or Paste MAC Addresses</Label>
+                    <Textarea
+                      value={comboData}
+                      onChange={(e) => setComboData(e.target.value)}
+                      placeholder="00:1A:79:XX:XX:XX&#10;00:1B:79:XX:XX:XX&#10;00:1C:19:XX:XX:XX"
+                      className="min-h-[120px] font-mono text-sm mt-1"
+                      data-testid="textarea-mac-addresses"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
               <Card data-testid="card-saved-configs">
                 <CardHeader>
                   <CardTitle>Saved Configurations</CardTitle>
@@ -318,43 +481,22 @@ export default function ScannerPage() {
                           <p className="text-sm text-muted-foreground">{config.panel}</p>
                           <div className="flex gap-2 text-xs text-muted-foreground flex-wrap">
                             <span>Delay: {config.delay}s</span>
-                            <span>•</span>
                             <span>Exp: {config.expirationDays}d</span>
                           </div>
+                          <Button
+                            onClick={() => handleStartScan(config)}
+                            disabled={startScanMutation.isPending}
+                            size="sm"
+                            className="w-full mt-2"
+                            data-testid={`button-start-scan-${config.id}`}
+                          >
+                            <Play className="w-3 h-3 mr-1" />
+                            Start Scan
+                          </Button>
                         </div>
                       </Card>
                     ))
                   )}
-                </CardContent>
-              </Card>
-
-              <Card data-testid="card-mac-input">
-                <CardHeader>
-                  <CardTitle>MAC Addresses</CardTitle>
-                  <CardDescription>Enter MAC addresses (one per line)</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    value={comboData}
-                    onChange={(e) => setComboData(e.target.value)}
-                    placeholder="00:1A:79:XX:XX:XX&#10;00:1B:79:XX:XX:XX&#10;00:1C:19:XX:XX:XX"
-                    className="min-h-[200px] font-mono text-sm"
-                    data-testid="textarea-mac-addresses"
-                  />
-                  <div className="mt-4 flex gap-2 flex-wrap">
-                    {configs.map((config) => (
-                      <Button
-                        key={config.id}
-                        onClick={() => handleStartScan(config)}
-                        disabled={startScanMutation.isPending}
-                        size="sm"
-                        data-testid={`button-start-scan-${config.id}`}
-                      >
-                        <Play className="w-3 h-3 mr-1" />
-                        Scan with {config.name}
-                      </Button>
-                    ))}
-                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -369,16 +511,27 @@ export default function ScannerPage() {
                   <CardTitle>Scan Results</CardTitle>
                   <CardDescription>Total: {results.length} results</CardDescription>
                 </div>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => clearResultsMutation.mutate()}
-                  disabled={clearResultsMutation.isPending}
-                  data-testid="button-clear-results"
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Clear All
-                </Button>
+                <div className="flex gap-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={exportResults}
+                    data-testid="button-export-results"
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    Export to File
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => clearResultsMutation.mutate()}
+                    disabled={clearResultsMutation.isPending}
+                    data-testid="button-clear-results"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Clear All
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
