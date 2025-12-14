@@ -1,262 +1,466 @@
-import { useState, useEffect, useRef } from 'react';
-import { ControlPanel } from '@/components/scanner/ControlPanel';
-import { TerminalLog } from '@/components/scanner/TerminalLog';
-import { ResultsGrid } from '@/components/scanner/ResultsGrid';
-import { StatsChart } from '@/components/scanner/StatsChart';
-import { HexDump } from '@/components/scanner/HexDump';
-import { MOCK_LOGS, MOCK_RESULTS, ScanLog, ScanResult } from '@/lib/mockData';
-import { Terminal, Activity, Zap, Target, Cpu, Layers } from 'lucide-react';
-import bgImage from '@assets/generated_images/cyberpunk_digital_security_background_with_data_flow.png';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { Play, Trash2, FileText, Settings } from "lucide-react";
+import type { ScanConfig, ScanResult } from "@shared/schema";
 
 export default function ScannerPage() {
-  const [logs, setLogs] = useState<ScanLog[]>(MOCK_LOGS);
-  const [results, setResults] = useState<ScanResult[]>(MOCK_RESULTS);
-  const [isScanning, setIsScanning] = useState(false);
-  const [targetUrl, setTargetUrl] = useState('');
-  const [geoMethod, setGeoMethod] = useState('0');
-  
-  // Stats State
-  const [attempts, setAttempts] = useState(14205);
-  const [hits, setHits] = useState(results.length);
-  const [cpm, setCpm] = useState(0);
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<"config" | "results">("config");
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    panel: "",
+    portalType: "portal.php",
+    proxyType: "4",
+    expirationDays: "0",
+    delay: "0.5",
+    hitFileDetails: "2",
+    comboFile: "",
+    proxyFile: "",
+  });
 
-  const addLog = (message: string, type: ScanLog['type']) => {
-    const newLog: ScanLog = {
-      id: Math.random().toString(),
-      timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
-      message,
-      type
-    };
-    setLogs(prev => [...prev.slice(-100), newLog]); // Keep last 100 logs
-  };
+  const [comboData, setComboData] = useState("");
 
-  const getGeoDescription = (method: string) => {
-    switch(method) {
-      case '0': return 'GEO Disabled';
-      case '1': return 'GEO Mini - Best for all GEO Serv';
-      case '2': return 'GEO Cloud - Works on 95% GEO Serv';
-      case '3': return 'GEO Vless - Works on 85% GEO Serv';
-      case '4': return 'GEO Full - Works on specific Serv';
-      default: return 'GEO Disabled';
-    }
-  };
+  const { data: configs = [] } = useQuery<ScanConfig[]>({
+    queryKey: ["/api/configs"],
+  });
 
-  const handleStart = () => {
-    if (isScanning) return;
-    
-    if (!targetUrl) {
-      addLog('Error: No Target URL specified.', 'error');
+  const { data: results = [] } = useQuery<ScanResult[]>({
+    queryKey: ["/api/results"],
+    refetchInterval: 2000,
+  });
+
+  const createConfigMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      return apiRequest("/api/configs", "POST", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/configs"] });
+      toast({ title: "Configuration saved" });
+      setFormData({
+        name: "",
+        panel: "",
+        portalType: "portal.php",
+        proxyType: "4",
+        expirationDays: "0",
+        delay: "0.5",
+        hitFileDetails: "2",
+        comboFile: "",
+        proxyFile: "",
+      });
+    },
+  });
+
+  const startScanMutation = useMutation({
+    mutationFn: async ({ configId, comboData }: { configId: string; comboData: string }) => {
+      return apiRequest("/api/scan/start", "POST", { configId, comboData });
+    },
+    onSuccess: () => {
+      toast({ title: "Scan started" });
+      setActiveTab("results");
+      queryClient.invalidateQueries({ queryKey: ["/api/results"] });
+    },
+  });
+
+  const clearResultsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("/api/results", "DELETE");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/results"] });
+      toast({ title: "Results cleared" });
+    },
+  });
+
+  const handleSaveConfig = () => {
+    if (!formData.name || !formData.panel || !formData.comboFile) {
+      toast({ title: "Please fill in all required fields", variant: "destructive" });
       return;
     }
-
-    setIsScanning(true);
-    addLog(`\x1b[1;32m    
-╔═════════════════════                
-║  Android Scanner w/Portal Checker
-║  PY  :  Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3
-║  Build  : Papy_Gogo_GEO_METHOD_Ultima_ᴾᴿᴱᴹᴵᵁᴹ_v3.py        
-║  Sound-On, Exp+Delay Option    
-╚═════════════════════\x1b[0m`, 'system');
-    
-    addLog(`\x1b[0;94m Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3 \x1b[1;32m`, 'info');
-    
-    setTimeout(() => {
-        addLog(`\x1b[92m[+] GEO Method Activated: ${getGeoDescription(geoMethod)}\x1b[0m`, 'success');
-    }, 500);
-
-    setTimeout(() => {
-        addLog(`Target: ${targetUrl}`, 'info');
-    }, 1000);
-    
-    let speed = 0;
-    
-    timerRef.current = setInterval(() => {
-      // Update stats
-      setAttempts(prev => prev + Math.floor(Math.random() * 15) + 5);
-      
-      // Calculate fake CPM
-      speed = Math.min(speed + 10, 850); // Ramp up speed
-      setCpm(speed + Math.floor(Math.random() * 50));
-
-      // Randomly log things matching the python script style
-      const rand = Math.random();
-      if (rand > 0.96) {
-         // Simulate checking different endpoints as per script
-         const endpoint = ['/portal.php', '/server/load.php', '/c/portal.php'][Math.floor(Math.random() * 3)];
-         addLog(`\x1b[95m [ 401 ]\x1b[0m ${endpoint}`, 'warning');
-      } else if (rand > 0.98) {
-         const endpoint = '/portalstb/';
-         addLog(`\x1b[91m [ 403 ]\x1b[0m ${endpoint}`, 'error');
-      }
-
-      // Randomly find a "Hit"
-      if (Math.random() > 0.992) {
-        const newMac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
-        addLog(`\x1b[92m [ 200 ]\x1b[0m /c/portal.php`, 'success');
-        addLog(`[SUCCESS] HIT FOUND: ${newMac}`, 'success');
-        
-        const newResult: ScanResult = {
-          id: Math.random().toString(),
-          portal: targetUrl,
-          mac: newMac,
-          expiry: '2025-11-20',
-          country: ['Italy', 'Germany', 'France', 'UK'][Math.floor(Math.random() * 4)],
-          vpn: Math.random() > 0.5,
-          proxy: '10.20.30.40',
-          proxyType: Math.random() > 0.5 ? 'SOCKS5' : 'HTTP',
-          status: 'active',
-          type: Math.random() > 0.7 ? 'Premium' : 'Unlimited',
-          stalkerDetails: {
-            version: '5.6.1',
-            timezone: 'Europe/Rome',
-            formats: ['m3u8', 'ts'],
-            serverTime: new Date().toISOString()
-          }
-        };
-        
-        setResults(prev => [newResult, ...prev]);
-        setHits(prev => prev + 1);
-      }
-    }, 100);
+    createConfigMutation.mutate(formData);
   };
 
-  const handleStop = () => {
-    setIsScanning(false);
-    if (timerRef.current) clearInterval(timerRef.current);
-    addLog('Scan aborted by user.', 'error');
-    setCpm(0);
+  const handleStartScan = (config: ScanConfig) => {
+    if (!comboData.trim()) {
+      toast({ title: "Please enter MAC addresses", variant: "destructive" });
+      return;
+    }
+    startScanMutation.mutate({ configId: config.id, comboData });
   };
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
+  const portalTypes = [
+    "portal.php",
+    "stalker_portal/server/load.php",
+    "player_api.php",
+    "server/load.php",
+  ];
+
+  const proxyTypes = [
+    { value: "1", label: "ipVanish" },
+    { value: "2", label: "Socks4" },
+    { value: "3", label: "Socks5" },
+    { value: "4", label: "Http/Https" },
+  ];
+
+  const hitFileDetailsOptions = [
+    { value: "0", label: "Connection Only" },
+    { value: "1", label: "Connection and Channels" },
+    { value: "2", label: "All Details" },
+  ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-mono relative overflow-hidden flex flex-col">
-      {/* Background Image with Overlay */}
-      <div 
-        className="fixed inset-0 z-0 opacity-20 pointer-events-none"
-        style={{ 
-          backgroundImage: `url(${bgImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
-        }}
-      />
-      
-      {/* Scan Line Effect */}
-      <div className="fixed inset-0 z-50 pointer-events-none scan-line opacity-10 mix-blend-overlay"></div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4">
+      <div className="max-w-7xl mx-auto space-y-4">
+        <div className="text-center py-6">
+          <h1 className="text-4xl font-bold text-white mb-2">
+            Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3
+          </h1>
+          <p className="text-purple-200">IPTV Scanner & Checker</p>
+        </div>
 
-      {/* Header */}
-      <header className="border-b border-border bg-black/40 backdrop-blur-md sticky top-0 z-40">
-        <div className="container mx-auto p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 border border-primary/50 rounded-sm">
-              <Terminal className="w-6 h-6 text-primary" />
+        <div className="flex gap-2 mb-4 flex-wrap">
+          <Button
+            variant={activeTab === "config" ? "default" : "outline"}
+            onClick={() => setActiveTab("config")}
+            data-testid="button-config-tab"
+          >
+            <Settings className="w-4 h-4 mr-2" />
+            Configuration
+          </Button>
+          <Button
+            variant={activeTab === "results" ? "default" : "outline"}
+            onClick={() => setActiveTab("results")}
+            data-testid="button-results-tab"
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            Results ({results.length})
+          </Button>
+        </div>
+
+        {activeTab === "config" && (
+          <div className="grid md:grid-cols-2 gap-4">
+            <Card data-testid="card-new-config">
+              <CardHeader>
+                <CardTitle>New Scan Configuration</CardTitle>
+                <CardDescription>Set up your IPTV scanning parameters</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="name">Configuration Name *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="My Scan Config"
+                    data-testid="input-config-name"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="panel">Panel URL *</Label>
+                  <Input
+                    id="panel"
+                    value={formData.panel}
+                    onChange={(e) => setFormData({ ...formData, panel: e.target.value })}
+                    placeholder="example.com or 192.168.1.1:8080"
+                    data-testid="input-panel-url"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="portalType">Portal Type</Label>
+                  <Select
+                    value={formData.portalType}
+                    onValueChange={(value) => setFormData({ ...formData, portalType: value })}
+                  >
+                    <SelectTrigger data-testid="select-portal-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {portalTypes.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {type}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="proxyType">Proxy Type</Label>
+                  <Select
+                    value={formData.proxyType}
+                    onValueChange={(value) => setFormData({ ...formData, proxyType: value })}
+                  >
+                    <SelectTrigger data-testid="select-proxy-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {proxyTypes.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>
+                          {type.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="expirationDays">Expiration Days</Label>
+                    <Input
+                      id="expirationDays"
+                      type="number"
+                      value={formData.expirationDays}
+                      onChange={(e) => setFormData({ ...formData, expirationDays: e.target.value })}
+                      data-testid="input-expiration-days"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="delay">Delay (seconds)</Label>
+                    <Input
+                      id="delay"
+                      value={formData.delay}
+                      onChange={(e) => setFormData({ ...formData, delay: e.target.value })}
+                      placeholder="0.5"
+                      data-testid="input-delay"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="hitFileDetails">Hit File Details</Label>
+                  <Select
+                    value={formData.hitFileDetails}
+                    onValueChange={(value) => setFormData({ ...formData, hitFileDetails: value })}
+                  >
+                    <SelectTrigger data-testid="select-hit-details">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {hitFileDetailsOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="comboFile">Combo File Name *</Label>
+                  <Input
+                    id="comboFile"
+                    value={formData.comboFile}
+                    onChange={(e) => setFormData({ ...formData, comboFile: e.target.value })}
+                    placeholder="combo.txt"
+                    data-testid="input-combo-file"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="proxyFile">Proxy File Name (Optional)</Label>
+                  <Input
+                    id="proxyFile"
+                    value={formData.proxyFile}
+                    onChange={(e) => setFormData({ ...formData, proxyFile: e.target.value })}
+                    placeholder="proxy.txt"
+                    data-testid="input-proxy-file"
+                  />
+                </div>
+
+                <Button 
+                  onClick={handleSaveConfig} 
+                  className="w-full"
+                  disabled={createConfigMutation.isPending}
+                  data-testid="button-save-config"
+                >
+                  {createConfigMutation.isPending ? "Saving..." : "Save Configuration"}
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="space-y-4">
+              <Card data-testid="card-saved-configs">
+                <CardHeader>
+                  <CardTitle>Saved Configurations</CardTitle>
+                  <CardDescription>Select a config to start scanning</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {configs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      No configurations saved yet
+                    </p>
+                  ) : (
+                    configs.map((config) => (
+                      <Card key={config.id} className="p-4" data-testid={`card-config-${config.id}`}>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between flex-wrap gap-2">
+                            <h3 className="font-semibold">{config.name}</h3>
+                            <Badge variant="outline">{config.portalType}</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">{config.panel}</p>
+                          <div className="flex gap-2 text-xs text-muted-foreground flex-wrap">
+                            <span>Delay: {config.delay}s</span>
+                            <span>•</span>
+                            <span>Exp: {config.expirationDays}d</span>
+                          </div>
+                        </div>
+                      </Card>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-mac-input">
+                <CardHeader>
+                  <CardTitle>MAC Addresses</CardTitle>
+                  <CardDescription>Enter MAC addresses (one per line)</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    value={comboData}
+                    onChange={(e) => setComboData(e.target.value)}
+                    placeholder="00:1A:79:XX:XX:XX&#10;00:1B:79:XX:XX:XX&#10;00:1C:19:XX:XX:XX"
+                    className="min-h-[200px] font-mono text-sm"
+                    data-testid="textarea-mac-addresses"
+                  />
+                  <div className="mt-4 flex gap-2 flex-wrap">
+                    {configs.map((config) => (
+                      <Button
+                        key={config.id}
+                        onClick={() => handleStartScan(config)}
+                        disabled={startScanMutation.isPending}
+                        size="sm"
+                        data-testid={`button-start-scan-${config.id}`}
+                      >
+                        <Play className="w-3 h-3 mr-1" />
+                        Scan with {config.name}
+                      </Button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
-            <div>
-              <h1 className="text-xl md:text-2xl font-display font-bold uppercase tracking-widest text-white glitch-text" data-text="MAC☆ScAn Pro">
-                MAC☆ScAn <span className="text-primary">Pro</span>
-              </h1>
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground uppercase tracking-widest">
-                <span>v3.0.0</span>
-                <span className="w-1 h-1 rounded-full bg-muted-foreground"></span>
-                <span className="text-green-500">Papy Gogo Ed.</span>
+          </div>
+        )}
+
+        {activeTab === "results" && (
+          <Card data-testid="card-results">
+            <CardHeader>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <CardTitle>Scan Results</CardTitle>
+                  <CardDescription>Total: {results.length} results</CardDescription>
+                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => clearResultsMutation.mutate()}
+                  disabled={clearResultsMutation.isPending}
+                  data-testid="button-clear-results"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Clear All
+                </Button>
               </div>
-            </div>
-          </div>
-          
-          {/* Live Stats Header */}
-          <div className="hidden md:flex items-center gap-8">
-             <div className="flex flex-col items-end">
-               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Attempts</span>
-               <div className="flex items-center gap-2 text-xl font-bold font-display text-foreground">
-                 <Activity className="w-4 h-4 text-muted-foreground" />
-                 {attempts.toLocaleString()}
-               </div>
-             </div>
-             <div className="flex flex-col items-end">
-               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">CPM</span>
-               <div className="flex items-center gap-2 text-xl font-bold font-display text-secondary">
-                 <Zap className="w-4 h-4" />
-                 {cpm}
-               </div>
-             </div>
-             <div className="flex flex-col items-end">
-               <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Hits</span>
-               <div className="flex items-center gap-2 text-xl font-bold font-display text-primary text-glow">
-                 <Target className="w-4 h-4" />
-                 {hits}
-               </div>
-             </div>
-          </div>
-        </div>
-      </header>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                {results.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    No results yet. Start a scan to see results here.
+                  </p>
+                ) : (
+                  results.map((result) => (
+                    <Card key={result.id} className="p-4" data-testid={`card-result-${result.id}`}>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <code className="text-sm font-mono font-semibold">{result.mac}</code>
+                          <div className="flex gap-2 flex-wrap">
+                            <Badge 
+                              variant={result.macStatus === "ACTIVE" ? "default" : "destructive"}
+                              data-testid={`badge-status-${result.id}`}
+                            >
+                              {result.macStatus}
+                            </Badge>
+                            {result.region && (
+                              <Badge variant="outline" data-testid={`badge-region-${result.id}`}>
+                                {result.region}
+                              </Badge>
+                            )}
+                            {result.vpnStatus && (
+                              <Badge 
+                                variant={result.vpnStatus.includes("NO") ? "default" : "secondary"}
+                                data-testid={`badge-vpn-${result.id}`}
+                              >
+                                {result.vpnStatus}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
 
-      {/* Main Content */}
-      <main className="flex-1 container mx-auto p-4 z-10 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Controls & Log */}
-        <div className="lg:col-span-4 space-y-6 flex flex-col h-[calc(100vh-100px)] sticky top-[80px]">
-          <div className="shrink-0">
-            <ControlPanel 
-              onStart={handleStart} 
-              onStop={handleStop} 
-              isScanning={isScanning}
-              targetUrl={targetUrl}
-              onTargetUrlChange={setTargetUrl}
-              geoMethod={geoMethod}
-              onGeoMethodChange={setGeoMethod}
-            />
-          </div>
-          
-          {/* Stats Chart */}
-          <div className="shrink-0">
-            <StatsChart />
-          </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-muted-foreground">
+                          <div>
+                            <span className="font-semibold">Panel:</span> {result.panel}
+                          </div>
+                          <div>
+                            <span className="font-semibold">Portal:</span> {result.portalType}
+                          </div>
+                          {result.channelsCount && (
+                            <div>
+                              <span className="font-semibold">Channels:</span> {result.channelsCount}
+                            </div>
+                          )}
+                          {result.filmsCount && (
+                            <div>
+                              <span className="font-semibold">Films:</span> {result.filmsCount}
+                            </div>
+                          )}
+                          {result.seriesCount && (
+                            <div>
+                              <span className="font-semibold">Series:</span> {result.seriesCount}
+                            </div>
+                          )}
+                          {result.expirationDate && (
+                            <div>
+                              <span className="font-semibold">Expires:</span>{" "}
+                              {new Date(result.expirationDate).toLocaleDateString()}
+                            </div>
+                          )}
+                        </div>
 
-          <div className="flex-1 min-h-0 relative">
-            <TerminalLog logs={logs} />
-          </div>
-        </div>
-
-        {/* Right Column: Results */}
-        <div className="lg:col-span-8 space-y-6 overflow-y-auto flex flex-col">
-          <div className="flex items-center justify-between mb-2 shrink-0">
-            <h2 className="text-lg font-display uppercase tracking-wider flex items-center gap-2">
-              <Layers className="w-5 h-5 text-primary" />
-              <span className="text-primary">Detected Targets</span>
-              <Badge variant="outline" className="border-primary/50 text-primary bg-primary/10">
-                {results.length}
-              </Badge>
-            </h2>
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-muted-foreground animate-pulse" />
-              <div className="text-xs text-muted-foreground font-mono">
-                MEM: 24% | CPU: 12%
+                        {result.m3uUrl && (
+                          <div className="text-xs break-all">
+                            <span className="font-semibold">M3U:</span>{" "}
+                            <code className="bg-muted px-1 rounded">{result.m3uUrl}</code>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  ))
+                )}
               </div>
-            </div>
-          </div>
-          
-          <div className="flex-1 space-y-6">
-             <ResultsGrid results={results} />
-          </div>
-          
-          {/* Hex Dump Footer Effect */}
-          <div className="h-32 mt-auto border-t border-border pt-4 relative hidden lg:block">
-            <div className="absolute top-0 left-0 bg-primary/20 text-primary text-[10px] px-2 py-0.5 font-mono uppercase">
-              Memory Dump
-            </div>
-            <HexDump />
-          </div>
-        </div>
-
-      </main>
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
