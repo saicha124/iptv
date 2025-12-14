@@ -15,6 +15,7 @@ export default function ScannerPage() {
   const [results, setResults] = useState<ScanResult[]>(MOCK_RESULTS);
   const [isScanning, setIsScanning] = useState(false);
   const [targetUrl, setTargetUrl] = useState('');
+  const [geoMethod, setGeoMethod] = useState('0');
   
   // Stats State
   const [attempts, setAttempts] = useState(14205);
@@ -33,6 +34,17 @@ export default function ScannerPage() {
     setLogs(prev => [...prev.slice(-100), newLog]); // Keep last 100 logs
   };
 
+  const getGeoDescription = (method: string) => {
+    switch(method) {
+      case '0': return 'GEO Disabled';
+      case '1': return 'GEO Mini - Best for all GEO Serv';
+      case '2': return 'GEO Cloud - Works on 95% GEO Serv';
+      case '3': return 'GEO Vless - Works on 85% GEO Serv';
+      case '4': return 'GEO Full - Works on specific Serv';
+      default: return 'GEO Disabled';
+    }
+  };
+
   const handleStart = () => {
     if (isScanning) return;
     
@@ -42,24 +54,23 @@ export default function ScannerPage() {
     }
 
     setIsScanning(true);
-    addLog(`\x1b[1;36m[Check] Script execution started.\x1b[0m`, 'system');
-    addLog(`Target: ${targetUrl}`, 'info');
+    addLog(`\x1b[1;32m    
+╔═════════════════════                
+║  Android Scanner w/Portal Checker
+║  PY  :  Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3
+║  Build  : Papy_Gogo_GEO_METHOD_Ultima_ᴾᴿᴱᴹᴵᵁᴹ_v3.py        
+║  Sound-On, Exp+Delay Option    
+╚═════════════════════\x1b[0m`, 'system');
+    
+    addLog(`\x1b[0;94m Papy Gogo GEO METHOD💫Ultima ᴾᴿᴱᴹᴵᵁᴹ v3 \x1b[1;32m`, 'info');
     
     setTimeout(() => {
-        addLog('[Check] Verifying required modules...', 'info');
+        addLog(`\x1b[92m[+] GEO Method Activated: ${getGeoDescription(geoMethod)}\x1b[0m`, 'success');
     }, 500);
 
     setTimeout(() => {
-        addLog('[Proxy Download] Attempting to download HTTP proxies...', 'info');
+        addLog(`Target: ${targetUrl}`, 'info');
     }, 1000);
-
-    setTimeout(() => {
-        addLog('[Proxy Download] Successfully downloaded and saved proxies.', 'success');
-    }, 1500);
-    
-    setTimeout(() => {
-        addLog('[Check] Verificando protezioni per il portale...', 'warning');
-    }, 2000);
     
     let speed = 0;
     
@@ -74,17 +85,18 @@ export default function ScannerPage() {
       // Randomly log things matching the python script style
       const rand = Math.random();
       if (rand > 0.96) {
-        // 403 Bypass attempt
-        addLog(`[Protection] Rilevata protezione 403 (Accesso negato). Tentativo di bypass...`, 'warning');
+         // Simulate checking different endpoints as per script
+         const endpoint = ['/portal.php', '/server/load.php', '/c/portal.php'][Math.floor(Math.random() * 3)];
+         addLog(`\x1b[95m [ 401 ]\x1b[0m ${endpoint}`, 'warning');
       } else if (rand > 0.98) {
-        // Failed check
-         const mac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
-         addLog(`[Check] Checking ${mac} ... Failed (Retrying)`, 'error');
+         const endpoint = '/portalstb/';
+         addLog(`\x1b[91m [ 403 ]\x1b[0m ${endpoint}`, 'error');
       }
 
       // Randomly find a "Hit"
       if (Math.random() > 0.992) {
         const newMac = `00:1A:79:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}:${Math.floor(Math.random()*99)}`;
+        addLog(`\x1b[92m [ 200 ]\x1b[0m /c/portal.php`, 'success');
         addLog(`[SUCCESS] HIT FOUND: ${newMac}`, 'success');
         
         const newResult: ScanResult = {
@@ -152,9 +164,9 @@ export default function ScannerPage() {
                 MAC☆ScAn <span className="text-primary">Pro</span>
               </h1>
               <div className="flex items-center gap-2 text-[10px] text-muted-foreground uppercase tracking-widest">
-                <span>v2.0.1</span>
+                <span>v3.0.0</span>
                 <span className="w-1 h-1 rounded-full bg-muted-foreground"></span>
-                <span className="text-green-500">System Online</span>
+                <span className="text-green-500">Papy Gogo Ed.</span>
               </div>
             </div>
           </div>
@@ -198,6 +210,8 @@ export default function ScannerPage() {
               isScanning={isScanning}
               targetUrl={targetUrl}
               onTargetUrlChange={setTargetUrl}
+              geoMethod={geoMethod}
+              onGeoMethodChange={setGeoMethod}
             />
           </div>
           

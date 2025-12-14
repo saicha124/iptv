@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Shield, Zap, Radio, Globe, FileText, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ControlPanelProps {
   onStart: () => void;
@@ -14,9 +15,19 @@ interface ControlPanelProps {
   isScanning: boolean;
   targetUrl: string;
   onTargetUrlChange: (url: string) => void;
+  geoMethod: string;
+  onGeoMethodChange: (method: string) => void;
 }
 
-export function ControlPanel({ onStart, onStop, isScanning, targetUrl, onTargetUrlChange }: ControlPanelProps) {
+export function ControlPanel({ 
+  onStart, 
+  onStop, 
+  isScanning, 
+  targetUrl, 
+  onTargetUrlChange,
+  geoMethod,
+  onGeoMethodChange
+}: ControlPanelProps) {
   const [useVpn, setUseVpn] = useState(true);
   const [attackMode, setAttackMode] = useState(false);
   const [macFile, setMacFile] = useState<string | null>(null);
@@ -43,7 +54,7 @@ export function ControlPanel({ onStart, onStop, isScanning, targetUrl, onTargetU
       <CardHeader className="border-b border-border pb-4">
         <CardTitle className="text-xl font-display uppercase tracking-wider flex items-center gap-2 text-primary">
           <Radio className="w-5 h-5 animate-pulse" />
-          Scanner Configuration
+          Papy Gogo Scanner v3
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6 pt-6">
@@ -58,6 +69,29 @@ export function ControlPanel({ onStart, onStop, isScanning, targetUrl, onTargetU
               className="pl-9 bg-black/20 border-border focus:border-primary/50 transition-all font-mono"
             />
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-xs uppercase tracking-wider text-muted-foreground">GEO Method</Label>
+          <Select value={geoMethod} onValueChange={onGeoMethodChange}>
+            <SelectTrigger className="bg-black/20 border-border font-mono">
+              <SelectValue placeholder="Select Method" />
+            </SelectTrigger>
+            <SelectContent className="bg-card border-border">
+              <SelectItem value="0">0 - GEO Disabled</SelectItem>
+              <SelectItem value="1">1 - GEO Mini (Best for all)</SelectItem>
+              <SelectItem value="2">2 - GEO Cloud (95% Success)</SelectItem>
+              <SelectItem value="3">3 - GEO Vless (85% Success)</SelectItem>
+              <SelectItem value="4">4 - GEO Full (Aggressive)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-[10px] text-muted-foreground px-1">
+            {geoMethod === '0' && "Standard scanning without GEO headers."}
+            {geoMethod === '1' && "Adds basic US/Google headers."}
+            {geoMethod === '2' && "Uses Cloudflare headers to bypass blocks."}
+            {geoMethod === '3' && "Advanced headers for tough GEO locks."}
+            {geoMethod === '4' && "Aggressive IP spoofing + SSL verify off."}
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -141,17 +175,6 @@ export function ControlPanel({ onStart, onStop, isScanning, targetUrl, onTargetU
               <p className="text-xs text-muted-foreground pl-6">Use proxies for brute force</p>
             </div>
             <Switch />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <Zap className={cn("w-4 h-4", attackMode ? "text-red-500" : "text-muted-foreground")} />
-                <Label className="text-sm font-medium">Attack Mode</Label>
-              </div>
-              <p className="text-xs text-muted-foreground pl-6">Aggressive connection retries</p>
-            </div>
-            <Switch checked={attackMode} onCheckedChange={setAttackMode} />
           </div>
         </div>
 
